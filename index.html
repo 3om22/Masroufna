@@ -53,6 +53,29 @@
         .btn-outline { background: transparent; border: 2px solid var(--border); color: var(--text-main); }
         .btn-text { background: none; border: none; color: var(--primary); font-weight: 600; cursor: pointer; padding: 5px; }
         .btn-danger { background: var(--danger); color: white; }
+
+        /* زر الرجوع كأيقونة زرقاء على اليسار */
+        .subtab-top-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+        .back-icon-btn {
+            width: 42px; height: 42px; border-radius: 50%; border: none;
+            background: var(--primary); color: white;
+            display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; box-shadow: 0 3px 10px rgba(0, 100, 224, 0.28);
+            transition: 0.2s; flex-shrink: 0;
+        }
+        .back-icon-btn:active { background: var(--primary-hover); transform: scale(0.93); }
+
+        /* شارة كليك القابلة للنسخ بالضغط المباشر */
+        .cliq-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #e6f0ff; color: var(--primary);
+            border: 1px dashed var(--primary);
+            padding: 4px 12px; border-radius: 8px;
+            font-weight: 700; font-size: 0.85rem;
+            cursor: pointer; transition: 0.2s;
+            user-select: none; direction: ltr;
+        }
+        .cliq-chip:active { background: var(--primary); color: white; transform: scale(0.96); }
         
         .form-group { margin-bottom: 16px; text-align: right; }
         .form-label { display: block; margin-bottom: 6px; font-size: 0.9rem; font-weight: 600; color: var(--text-muted); }
@@ -148,20 +171,29 @@
 
         <div id="screen-admin-login" class="screen">
             <div class="flex-center-wrapper">
-                <h2 class="header-title">دخول الإدارة</h2>
+                <div class="header-title">
+                    <span>دخول الإدارة</span>
+                    <button class="back-icon-btn" onclick="navTo('screen-splash')" aria-label="رجوع">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    </button>
+                </div>
                 <div class="card">
                     <input type="password" id="adminPass" class="form-control" placeholder="الباسوورد">
                     <button class="btn btn-primary" style="margin-top: 15px;" onclick="handleAdminLogin()">دخول</button>
                     <button class="btn-text" style="width: 100%; margin-top: 15px; font-size: 0.85rem;" onclick="openModal('modal-recover-pass')">نسيت كلمة المرور؟</button>
                 </div>
-                <button class="btn-text" style="width: 100%;" onclick="navTo('screen-splash')">رجوع</button>
             </div>
         </div>
 
         <div id="screen-user-auth" class="screen">
             <div class="flex-center-wrapper">
                 <div id="form-user-login">
-                    <h2 class="header-title">دخول الأفراد</h2>
+                    <div class="header-title">
+                        <span>دخول الأفراد</span>
+                        <button class="back-icon-btn" onclick="navTo('screen-splash')" aria-label="رجوع">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        </button>
+                    </div>
                     <div class="card">
                         <input type="text" id="userLoginName" class="form-control" placeholder="الاسم (اسم المستخدم)" style="margin-bottom: 10px;">
                         <input type="password" id="userLoginPass" class="form-control" placeholder="كلمة المرور">
@@ -171,7 +203,12 @@
                 </div>
 
                 <div id="form-user-register" style="display: none;">
-                    <h2 class="header-title">إنشاء حساب</h2>
+                    <div class="header-title">
+                        <span>إنشاء حساب</span>
+                        <button class="back-icon-btn" onclick="navTo('screen-splash')" aria-label="رجوع">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        </button>
+                    </div>
                     <div class="card">
                         <div class="form-group"><input type="text" id="regName" class="form-control" placeholder="الاسم (ثلاثي)"></div>
                         <div class="form-group"><input type="email" id="regEmail" class="form-control" placeholder="الإيميل"></div>
@@ -182,7 +219,6 @@
                     </div>
                     <button class="btn-text" style="width: 100%; margin-top: 10px;" onclick="toggleUserForms()">لدي حساب</button>
                 </div>
-                <button class="btn-text" style="width: 100%; margin-top: 20px;" onclick="navTo('screen-splash')">رجوع للرئيسية</button>
             </div>
         </div>
 
@@ -319,7 +355,11 @@
                 </div>
                 
                 <div id="settings-users" style="display: none;">
-                    <button class="btn-text" style="margin-bottom: 15px;" onclick="showSubTab('settings-menu')">⬅ رجوع للتخصيص</button>
+                    <div class="subtab-top-bar">
+                        <button class="back-icon-btn" onclick="showSubTab('settings-menu')" aria-label="رجوع للتخصيص">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        </button>
+                    </div>
                     <div class="card">
                         <h3 style="margin-bottom: 15px; font-size: 1.1rem;">إدارة الأفراد</h3>
                         <div id="adminActiveUsersList"></div>
@@ -327,7 +367,11 @@
                 </div>
 
                 <div id="settings-categories" style="display: none;">
-                    <button class="btn-text" style="margin-bottom: 15px;" onclick="showSubTab('settings-menu')">⬅ رجوع للتخصيص</button>
+                    <div class="subtab-top-bar">
+                        <button class="back-icon-btn" onclick="showSubTab('settings-menu')" aria-label="رجوع للتخصيص">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        </button>
+                    </div>
                     <div class="card">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                             <h3 style="font-size: 1.1rem;">إدارة الأقسام</h3>
@@ -672,7 +716,21 @@
             toast.style.cssText = `padding: 14px; border-radius: 10px; color: white; font-weight: bold; background: ${type==='success'?'var(--success)':'var(--danger)'}; margin-bottom: 10px; animation: slideUp 0.3s ease;`;
             toast.innerText = msg; container.appendChild(toast); setTimeout(() => toast.remove(), 3000);
         }
-        function copyToClipboard(text) { navigator.clipboard.writeText(text).then(() => showToast('تم النسخ')).catch(() => showToast('فشل النسخ', 'error')); }
+        function copyToClipboard(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast(`تم نسخ الكليك: ${text}`)).catch(() => fallbackCopy(text));
+            } else {
+                fallbackCopy(text);
+            }
+        }
+        function fallbackCopy(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); showToast(`تم نسخ الكليك: ${text}`); }
+            catch { showToast('فشل النسخ', 'error'); }
+            ta.remove();
+        }
 
         /** ================= 2. الإعدادات والأمان ================= */
         function openModal(id) { 
@@ -860,7 +918,17 @@
                 pendingReqs.forEach(req => {
                     let catOpts = `<option value="0" ${req.catId === 0 ? 'selected' : ''}>غير محدد</option>`;
                     catOpts += DB.categories.map(c => `<option value="${c.id}" ${c.id === req.catId ? 'selected' : ''}>${c.name}</option>`).join('');
-                    reqList.innerHTML += `<div class="list-item" style="flex-direction: column; align-items: stretch; gap: 10px;"><div class="item-info"><h4>${getUserName(req.userId)} طلب ${req.amount} د.ا</h4><div class="item-meta"><span>💳 ${req.method}</span><span>📝 ${req.note || '-'}</span></div></div><div style="display:flex; align-items: center; gap: 10px; background: var(--bg-main); padding: 5px; border-radius: 5px;"><span style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">الخصم من:</span><select id="reqCat_${req.id}" class="form-control" style="padding: 5px; font-size: 0.85rem;">${catOpts}</select></div><div style="display:flex; gap:10px;"><button class="btn btn-primary" style="padding: 8px;" onclick="processReq(${req.id}, 'approved')">قبول وتأكيد</button><button class="btn btn-outline" style="padding: 8px;" onclick="processReq(${req.id}, 'rejected')">رفض</button></div></div>`;
+                    const reqUser = DB.users.find(u => u.id == req.userId);
+                    let cliqHtml = '';
+                    if (req.method === 'فيزا') {
+                        if (reqUser && reqUser.cliq) {
+                            const safeCliq = String(reqUser.cliq).replace(/'/g, "\\'");
+                            cliqHtml = `<div style="display:flex; align-items:center; gap:8px; margin-top:8px;"><span style="font-size:0.82rem; color:var(--text-muted);">💳 كليك:</span><span class="cliq-chip" onclick="copyToClipboard('${safeCliq}')">${reqUser.cliq}</span></div>`;
+                        } else {
+                            cliqHtml = `<div style="font-size:0.82rem; color:var(--text-muted); margin-top:8px;">💳 كليك: غير مسجل</div>`;
+                        }
+                    }
+                    reqList.innerHTML += `<div class="list-item" style="flex-direction: column; align-items: stretch; gap: 10px;"><div class="item-info"><h4>${getUserName(req.userId)} طلب ${req.amount} د.ا</h4><div class="item-meta" style="display:flex; gap:12px; font-size:0.85rem; color:var(--text-muted); margin-top:4px;"><span>💳 ${req.method}</span><span>📝 ${req.note || '-'}</span></div>${cliqHtml}</div><div style="display:flex; align-items: center; gap: 10px; background: var(--bg-main); padding: 5px; border-radius: 5px;"><span style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">الخصم من:</span><select id="reqCat_${req.id}" class="form-control" style="padding: 5px; font-size: 0.85rem;">${catOpts}</select></div><div style="display:flex; gap:10px;"><button class="btn btn-primary" style="padding: 8px;" onclick="processReq(${req.id}, 'approved')">قبول وتأكيد</button><button class="btn btn-outline" style="padding: 8px;" onclick="processReq(${req.id}, 'rejected')">رفض</button></div></div>`;
                 });
             }
             renderRequestsHistory();
@@ -869,10 +937,14 @@
             if(uList) {
                 uList.innerHTML = '';
                 DB.users.forEach(u => {
+                    const safeCliq = u.cliq ? String(u.cliq).replace(/'/g, "\\'") : '';
+                    const cliqDisplay = u.cliq
+                        ? `<span class="cliq-chip" onclick="copyToClipboard('${safeCliq}')">${u.cliq}</span>`
+                        : `<strong style="color:var(--text-muted);">-</strong>`;
                     if(u.status === 'pending') {
-                        uList.innerHTML += `<div class="user-manage-card" style="border-color: var(--warning); background: #fffdf5;"><div class="user-manage-header"><h4 style="margin:0;">🆕 ${u.name} (طلب جديد)</h4><button class="btn btn-primary" style="width:auto; padding: 5px 15px;" onclick="approveUser(${u.id})">قبول</button></div><div class="user-manage-details"><span>📧 ${u.email}</span><span>📱 ${u.phone || '-'}</span></div><div class="user-manage-cliq"><span>💳 كليك: <strong style="color:var(--primary);">${u.cliq || '-'}</strong></span></div></div>`;
+                        uList.innerHTML += `<div class="user-manage-card" style="border-color: var(--warning); background: #fffdf5;"><div class="user-manage-header"><h4 style="margin:0;">🆕 ${u.name} (طلب جديد)</h4><button class="btn btn-primary" style="width:auto; padding: 5px 15px;" onclick="approveUser(${u.id})">قبول</button></div><div class="user-manage-details"><span>📧 ${u.email}</span><span>📱 ${u.phone || '-'}</span></div><div class="user-manage-cliq" style="display:flex; align-items:center; gap:8px;"><span>💳 كليك:</span>${cliqDisplay}</div></div>`;
                     } else {
-                        uList.innerHTML += `<div class="user-manage-card"><div class="user-manage-header"><h4 style="margin:0;">👤 ${u.name}</h4><button class="btn btn-outline" style="width:auto; padding: 5px 15px;" onclick="openEditUserModal(${u.id})">تعديل ⚙️</button></div><div class="user-manage-details"><span>📧 ${u.email}</span><span>📱 ${u.phone || '-'}</span></div><div class="user-manage-cliq"><span>💳 كليك: <strong style="color:var(--primary);">${u.cliq || '-'}</strong></span>${u.cliq ? `<button class="btn-text" style="font-size:0.75rem; padding:0;" onclick="copyToClipboard('${u.cliq}')">نسخ 📋</button>` : ''}</div></div>`;
+                        uList.innerHTML += `<div class="user-manage-card"><div class="user-manage-header"><h4 style="margin:0;">👤 ${u.name}</h4><button class="btn btn-outline" style="width:auto; padding: 5px 15px;" onclick="openEditUserModal(${u.id})">تعديل ⚙️</button></div><div class="user-manage-details"><span>📧 ${u.email}</span><span>📱 ${u.phone || '-'}</span></div><div class="user-manage-cliq" style="display:flex; align-items:center; gap:8px;"><span>💳 كليك:</span>${cliqDisplay}</div></div>`;
                     }
                 });
             }
