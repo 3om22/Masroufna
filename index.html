@@ -119,7 +119,7 @@
         .print-only { display: none; }
         @media print {
             body { background: white; margin: 0; padding: 0; overflow: visible; height: auto; }
-            .app-container, .modal-overlay, #toast-container, .fab { display: none !important; }
+            .app-container, .modal-overlay, #toast-container, .fab, .bottom-nav { display: none !important; }
             .print-only { display: block !important; width: 100%; padding: 20px; direction: rtl; color: black; font-family: sans-serif; }
             .print-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
             .print-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
@@ -162,7 +162,11 @@
             <div class="flex-center-wrapper">
                 <div id="form-user-login">
                     <h2 class="header-title">دخول الأفراد</h2>
-                    <div class="card"><input type="email" id="userLoginEmail" class="form-control" value="abd@fam.com" style="margin-bottom: 10px;"><input type="password" id="userLoginPass" class="form-control" value="1234"><button class="btn btn-primary" style="margin-top: 15px;" onclick="handleUserLogin()">دخول</button></div>
+                    <div class="card">
+                        <input type="email" id="userLoginEmail" class="form-control" placeholder="الإيميل" style="margin-bottom: 10px;">
+                        <input type="password" id="userLoginPass" class="form-control" placeholder="كلمة المرور">
+                        <button class="btn btn-primary" style="margin-top: 15px;" onclick="handleUserLogin()">دخول</button>
+                    </div>
                     <button class="btn-text" style="width: 100%; margin-top: 10px;" onclick="toggleUserForms()">مستخدم جديد؟ إنشاء حساب</button>
                 </div>
 
@@ -625,6 +629,13 @@
 
         window.addEventListener('DOMContentLoaded', loadFromSupabase);
 
+        function clearAuthForms() {
+            ['adminPass', 'userLoginEmail', 'userLoginPass', 'regName', 'regEmail', 'regPass', 'regPhone', 'regCliq'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+        }
+
         function getCurrentDateTime() {
             const now = new Date(); let hours = now.getHours(); let ampm = hours >= 12 ? 'PM' : 'AM'; hours = hours % 12; hours = hours ? hours : 12;
             return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(hours).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} ${ampm}`;
@@ -680,7 +691,7 @@
             showToast('تم حفظ سؤال الأمان'); closeModal('modal-sec-qna');
         }
         function handleAdminLogin() { 
-            if(document.getElementById('adminPass').value === DB.adminConfig.pass) { DB.currentRole = 'admin'; navTo('screen-admin-app'); renderAdmin(); updateBellBadge(); document.getElementById('adminPass').value = ''; } 
+            if(document.getElementById('adminPass').value === DB.adminConfig.pass) { DB.currentRole = 'admin'; clearAuthForms(); navTo('screen-admin-app'); renderAdmin(); updateBellBadge(); } 
             else showToast('خطأ بالباسوورد', 'error'); 
         }
         function recoverAdminPassword() {
@@ -719,6 +730,7 @@
             updateBellBadge(); openNotifications(DB.currentRole); showToast('تم التحديد كمقروء');
         }
         function navTo(id) { 
+            if (id === 'screen-splash' || id === 'screen-user-auth' || id === 'screen-admin-login') clearAuthForms();
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); 
             document.getElementById('adminNav').style.display = (id === 'screen-admin-app') ? 'flex' : 'none';
             document.getElementById('adminDraggableFab').style.display = (id === 'screen-admin-app') ? 'flex' : 'none';
@@ -731,11 +743,11 @@
         }
         function showSubTab(subId) { ['settings-menu','settings-users','settings-categories'].forEach(id => document.getElementById(id).style.display = 'none'); document.getElementById(subId).style.display = 'block'; }
         function confirmLogout() { if(confirm('خروج؟')) { DB.currentUser = null; DB.currentRole = null; navTo('screen-splash'); } }
-        function toggleUserForms() { const l = document.getElementById('form-user-login'); const r = document.getElementById('form-user-register'); l.style.display = l.style.display === 'none' ? 'block' : 'none'; r.style.display = r.style.display === 'none' ? 'block' : 'none'; }
+        function toggleUserForms() { clearAuthForms(); const l = document.getElementById('form-user-login'); const r = document.getElementById('form-user-register'); l.style.display = l.style.display === 'none' ? 'block' : 'none'; r.style.display = r.style.display === 'none' ? 'block' : 'none'; }
         
         function handleUserLogin() { 
             const u = DB.users.find(u => u.email === document.getElementById('userLoginEmail').value && u.pass === document.getElementById('userLoginPass').value);
-            if(u) { if(u.status === 'pending') { showToast('حسابك قيد المراجعة', 'error'); return; } DB.currentUser = u.id; DB.currentRole = 'user'; navTo('screen-user-app'); renderUser(); updateBellBadge(); } 
+            if(u) { if(u.status === 'pending') { showToast('حسابك قيد المراجعة', 'error'); return; } DB.currentUser = u.id; DB.currentRole = 'user'; clearAuthForms(); navTo('screen-user-app'); renderUser(); updateBellBadge(); } 
             else showToast('بيانات خاطئة', 'error');
         }
         
@@ -746,7 +758,9 @@
             DB.users.push(newUser);
             if(supabaseClient) { try { await supabaseClient.from('users').insert([newUser]); } catch(e){ console.error(e); } }
             sendNotif('admin', `طلب انضمام جديد من: ${name}`, 'settings');
-            showToast('تم إرسال الطلب للإدارة', 'success'); toggleUserForms();
+            showToast('تم إرسال الطلب للإدارة', 'success');
+            clearAuthForms();
+            toggleUserForms();
         }
 
         /** ================= 4. الفلاتر ================= */
