@@ -163,7 +163,7 @@
                 <div id="form-user-login">
                     <h2 class="header-title">دخول الأفراد</h2>
                     <div class="card">
-                        <input type="email" id="userLoginEmail" class="form-control" placeholder="الإيميل" style="margin-bottom: 10px;">
+                        <input type="text" id="userLoginName" class="form-control" placeholder="الاسم (اسم المستخدم)" style="margin-bottom: 10px;">
                         <input type="password" id="userLoginPass" class="form-control" placeholder="كلمة المرور">
                         <button class="btn btn-primary" style="margin-top: 15px;" onclick="handleUserLogin()">دخول</button>
                     </div>
@@ -249,7 +249,7 @@
                     <div class="table-responsive">
                         <table class="data-table">
                             <thead>
-                                <tr><th>الاسم</th><th>القسم</th><th>الملاحظات</th><th>المبلغ</th><th>التاريخ والوقت</th></tr>
+                                <tr><th>الاسم</th><th>القسم</th><th>المبلغ</th><th>الملاحظات</th><th>التاريخ والوقت</th></tr>
                             </thead>
                             <tbody id="adminExpensesTableBody"></tbody>
                         </table>
@@ -286,7 +286,7 @@
                     <div class="table-responsive">
                         <table class="data-table">
                             <thead>
-                                <tr><th>الاسم</th><th>القسم</th><th>الملاحظات</th><th>المبلغ</th><th>الحالة</th></tr>
+                                <tr><th>الاسم</th><th>القسم</th><th>المبلغ</th><th>الملاحظات</th><th>الحالة</th></tr>
                             </thead>
                             <tbody id="adminHistoryTableBody"></tbody>
                         </table>
@@ -344,6 +344,7 @@
             <header class="header-title">
                 <span id="userGreetingTitle">مرحباً</span>
                 <div class="header-actions">
+                    <div class="bell-icon" title="تغيير كلمة المرور" onclick="openModal('modal-user-change-pass')">🔑</div>
                     <div class="bell-icon" onclick="openNotifications('user')">🔔 <span class="notif-badge" id="userNotifBadge">0</span></div>
                     <button class="btn-text" style="color: var(--danger); padding:0;" onclick="confirmLogout()">خروج</button>
                 </div>
@@ -401,6 +402,17 @@
                 <span style="display: block; font-size: 0.85rem; color: var(--danger); margin-bottom: 5px;">تم صرف</span>
                 <strong id="quickStatusSpent" style="font-size: 1.8rem; color: var(--danger);">0</strong> <span style="font-size: 0.9rem; color: var(--danger);">د.ا</span>
             </div>
+        </div>
+    </div>
+
+    <!-- نافذة تغيير كلمة المرور للفرد -->
+    <div class="modal-overlay" id="modal-user-change-pass">
+        <div class="modal-content">
+            <div class="modal-header"><h3>تغيير كلمة المرور</h3><button class="btn-text" onclick="closeModal('modal-user-change-pass')">✕</button></div>
+            <div class="form-group"><label class="form-label">كلمة المرور الحالية</label><input type="password" id="userOldPass" class="form-control"></div>
+            <div class="form-group"><label class="form-label">كلمة المرور الجديدة</label><input type="password" id="userNewPass" class="form-control"></div>
+            <div class="form-group"><label class="form-label">تأكيد كلمة المرور الجديدة</label><input type="password" id="userConfPass" class="form-control"></div>
+            <button class="btn btn-primary" onclick="saveUserOwnPass()">حفظ التغيير</button>
         </div>
     </div>
 
@@ -488,6 +500,7 @@
             <input type="hidden" id="editUserId">
             <div class="form-group"><label class="form-label">الاسم</label><input type="text" id="editUserName" class="form-control"></div>
             <div class="form-group"><label class="form-label">الإيميل</label><input type="email" id="editUserEmail" class="form-control"></div>
+            <div class="form-group"><label class="form-label">كلمة المرور</label><input type="text" id="editUserPass" class="form-control"></div>
             <div class="form-group"><label class="form-label">رقم الهاتف</label><input type="tel" id="editUserPhone" class="form-control"></div>
             <div class="form-group"><label class="form-label">كليك (CliQ)</label><input type="text" id="editUserCliq" class="form-control"></div>
             <hr style="border: 0; border-top: 1px solid var(--border); margin: 15px 0;">
@@ -556,7 +569,6 @@
 
     <script>
         /** ================= 1. تهيئة Supabase وقاعدة البيانات ================= */
-        // استبدل هذين السطرين بمفاتيح مشروعك من Supabase (Settings -> API)
         const SUPABASE_URL = 'https://yjcmuypwxtieyhcvsvkj.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_VODZk7_CrTNSejV7KQY_Vg_Nf7piV9M';
         
@@ -630,7 +642,7 @@
         window.addEventListener('DOMContentLoaded', loadFromSupabase);
 
         function clearAuthForms() {
-            ['adminPass', 'userLoginEmail', 'userLoginPass', 'regName', 'regEmail', 'regPass', 'regPhone', 'regCliq'].forEach(id => {
+            ['adminPass', 'userLoginName', 'userLoginPass', 'regName', 'regEmail', 'regPass', 'regPhone', 'regCliq'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = '';
             });
@@ -669,6 +681,7 @@
             if(id === 'modal-sec-auth') document.getElementById('secAuthPass').value = '';
             if(id === 'modal-sec-pass') { document.getElementById('secNewP').value = ''; document.getElementById('secConfP').value = ''; }
             if(id === 'modal-sec-qna') { document.getElementById('secNewQ').value = DB.adminConfig.recoveryQ; document.getElementById('secNewA').value = DB.adminConfig.recoveryA; }
+            if(id === 'modal-user-change-pass') { document.getElementById('userOldPass').value = ''; document.getElementById('userNewPass').value = ''; document.getElementById('userConfPass').value = ''; }
         }
         function closeModal(id) { document.getElementById(id).classList.remove('active'); }
 
@@ -682,6 +695,20 @@
             DB.adminConfig.pass = np; 
             if(supabaseClient) { try { await supabaseClient.from('config').update({pass: np}).eq('id', 1); } catch(e){ console.error(e); } }
             showToast('تم تغيير كلمة المرور بنجاح'); closeModal('modal-sec-pass');
+        }
+        async function saveUserOwnPass() {
+            const u = DB.users.find(u => u.id === DB.currentUser);
+            if (!u) return;
+            const oldP = document.getElementById('userOldPass').value;
+            const newP = document.getElementById('userNewPass').value;
+            const confP = document.getElementById('userConfPass').value;
+            if (oldP !== u.pass) { showToast('كلمة المرور الحالية خاطئة', 'error'); return; }
+            if (!newP) { showToast('أدخل كلمة المرور الجديدة', 'error'); return; }
+            if (newP !== confP) { showToast('كلمة المرور غير متطابقة', 'error'); return; }
+            u.pass = newP;
+            if (supabaseClient) { try { await supabaseClient.from('users').update({ pass: newP }).eq('id', u.id); } catch(e){ console.error(e); } }
+            showToast('تم تغيير كلمة المرور بنجاح');
+            closeModal('modal-user-change-pass');
         }
         async function saveNewQnA() {
             const nq = document.getElementById('secNewQ').value.trim(); const na = document.getElementById('secNewA').value.trim();
@@ -746,13 +773,15 @@
         function toggleUserForms() { clearAuthForms(); const l = document.getElementById('form-user-login'); const r = document.getElementById('form-user-register'); l.style.display = l.style.display === 'none' ? 'block' : 'none'; r.style.display = r.style.display === 'none' ? 'block' : 'none'; }
         
         function handleUserLogin() { 
-            const u = DB.users.find(u => u.email === document.getElementById('userLoginEmail').value && u.pass === document.getElementById('userLoginPass').value);
+            const inputName = document.getElementById('userLoginName').value.trim().replace(/\s+/g, ' ');
+            const inputPass = document.getElementById('userLoginPass').value;
+            const u = DB.users.find(u => u.name.trim().replace(/\s+/g, ' ') === inputName && u.pass === inputPass);
             if(u) { if(u.status === 'pending') { showToast('حسابك قيد المراجعة', 'error'); return; } DB.currentUser = u.id; DB.currentRole = 'user'; clearAuthForms(); navTo('screen-user-app'); renderUser(); updateBellBadge(); } 
             else showToast('بيانات خاطئة', 'error');
         }
         
         async function handleUserRegister() {
-            const name = document.getElementById('regName').value.trim();
+            const name = document.getElementById('regName').value.trim().replace(/\s+/g, ' ');
             if(name.split(/\s+/).length < 3) { showToast('يرجى كتابة الاسم ثلاثياً', 'error'); return; }
             const newUser = { id: Date.now(), name, email: document.getElementById('regEmail').value, pass: document.getElementById('regPass').value, phone: document.getElementById('regPhone').value, cliq: document.getElementById('regCliq').value, status: 'pending', canViewBudget: false, allowedCategories: [] };
             DB.users.push(newUser);
@@ -900,7 +929,7 @@
             const tbody = document.getElementById('adminExpensesTableBody'); if(!tbody) return; tbody.innerHTML = '';
             let txs = getFilteredTransactions('expenses'); if(!showAll && txs.length > 10) txs = txs.slice(0, 10);
             if(txs.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">لا توجد بيانات مطابقة</td></tr>'; return; }
-            txs.forEach(t => tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="font-size:0.75rem;">${t.note || '-'}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${t.datetime}</td></tr>`);
+            txs.forEach(t => tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${t.note || '-'}</td><td style="font-size:0.75rem;">${t.datetime}</td></tr>`);
             const btn = document.getElementById('btnViewAllExp'); if(btn) btn.style.display = (showAll || txs.length <= 10) ? 'none' : 'block';
         }
 
@@ -910,7 +939,7 @@
             if(txs.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">لا توجد بيانات مطابقة</td></tr>'; return; }
             txs.forEach(t => {
                 let badgeClass = t.status === 'approved' ? 'badge-success' : 'badge-danger'; let statusTxt = t.status === 'approved' ? 'مقبول' : 'مرفوض';
-                tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="font-size:0.75rem;">${t.note || '-'}</td><td style="color:var(--danger); direction:ltr;">${t.amount}</td><td><span class="badge ${badgeClass}">${statusTxt}</span></td></tr>`;
+                tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${t.note || '-'}</td><td><span class="badge ${badgeClass}">${statusTxt}</span></td></tr>`;
             });
             const btn = document.getElementById('btnViewAllReq'); if(btn) btn.style.display = (showAll || txs.length <= 10) ? 'none' : 'block';
         }
@@ -989,7 +1018,8 @@
             const u = DB.users.find(u => u.id === userId);
             if(u) {
                 document.getElementById('editUserId').value = u.id; document.getElementById('editUserName').value = u.name;
-                document.getElementById('editUserEmail').value = u.email; document.getElementById('editUserPhone').value = u.phone || '';
+                document.getElementById('editUserEmail').value = u.email; document.getElementById('editUserPass').value = u.pass || '';
+                document.getElementById('editUserPhone').value = u.phone || '';
                 document.getElementById('editUserCliq').value = u.cliq || ''; document.getElementById('editUserCanViewBudget').checked = u.canViewBudget;
                 const catContainer = document.getElementById('editUserCategoriesContainer'); catContainer.innerHTML = '';
                 DB.categories.forEach(c => {
@@ -1002,10 +1032,12 @@
         async function saveUserDetails() {
             const id = document.getElementById('editUserId').value; const u = DB.users.find(u => u.id == id);
             if(u) {
-                u.name = document.getElementById('editUserName').value; u.email = document.getElementById('editUserEmail').value;
-                u.phone = document.getElementById('editUserPhone').value; u.cliq = document.getElementById('editUserCliq').value;
+                const newPass = document.getElementById('editUserPass').value;
+                if(!newPass) { showToast('يجب إدخال كلمة مرور للفرد', 'error'); return; }
+                u.name = document.getElementById('editUserName').value.trim().replace(/\s+/g, ' '); u.email = document.getElementById('editUserEmail').value;
+                u.pass = newPass; u.phone = document.getElementById('editUserPhone').value; u.cliq = document.getElementById('editUserCliq').value;
                 u.canViewBudget = document.getElementById('editUserCanViewBudget').checked; u.allowedCategories = Array.from(document.querySelectorAll('.user-cat-cb:checked')).map(cb => parseInt(cb.value));
-                if(supabaseClient) { try { await supabaseClient.from('users').update({name: u.name, email: u.email, phone: u.phone, cliq: u.cliq, canViewBudget: u.canViewBudget, allowedCategories: u.allowedCategories}).eq('id', id); } catch(e){ console.error(e); } }
+                if(supabaseClient) { try { await supabaseClient.from('users').update({name: u.name, email: u.email, pass: u.pass, phone: u.phone, cliq: u.cliq, canViewBudget: u.canViewBudget, allowedCategories: u.allowedCategories}).eq('id', id); } catch(e){ console.error(e); } }
                 showToast('تم الحفظ'); closeModal('modal-edit-user'); renderAdmin();
             }
         }
@@ -1059,9 +1091,9 @@
         function printFilteredExpenses() {
             const txs = getFilteredTransactions('expenses'); const printArea = document.getElementById('printArea');
             let html = `<div class="print-header"><h2>تقرير المصروفات المعتمدة</h2><p>تاريخ الإصدار: ${getCurrentDateTime()}</p></div>`;
-            html += `<table class="print-table"><tr><th>الاسم</th><th>القسم</th><th>الملاحظات</th><th>المبلغ</th><th>التاريخ والوقت</th></tr>`;
+            html += `<table class="print-table"><tr><th>الاسم</th><th>القسم</th><th>المبلغ</th><th>الملاحظات</th><th>التاريخ والوقت</th></tr>`;
             let total = 0;
-            txs.forEach(t => { total += parseFloat(t.amount); html += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td>${t.note || '-'}</td><td style="font-weight:bold;">${t.amount}</td><td>${t.datetime}</td></tr>`; });
+            txs.forEach(t => { total += parseFloat(t.amount); html += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="font-weight:bold;">${t.amount}</td><td>${t.note || '-'}</td><td>${t.datetime}</td></tr>`; });
             html += `</table><div style="margin-top: 20px; font-weight: bold; font-size: 1.2rem;">إجمالي المصروفات في هذا التقرير: ${total} د.ا</div>`;
             printArea.innerHTML = html; window.print();
         }
