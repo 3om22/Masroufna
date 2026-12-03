@@ -163,7 +163,7 @@
         body.ios-standalone .screen { padding-bottom: max(130px, calc(115px + env(safe-area-inset-bottom))); }
         
         .user-manage-card { background: var(--bg-main); padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid var(--border); }
-        .user-manage-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .user-manage-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
         .user-manage-details { font-size: 0.85rem; color: var(--text-muted); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 
         .notif-item { padding: 12px; border-bottom: 1px solid var(--border); transition: 0.3s; cursor: pointer; border-radius: 8px; margin-bottom: 5px; }
@@ -374,6 +374,10 @@
                         <div class="settings-icon">📊</div>
                         <div><h3>إدارة الأقسام</h3><p style="font-size:0.8rem; color:var(--text-muted);">إضافة وتعديل الأقسام والميزانيات</p></div>
                     </div>
+                    <div class="settings-menu-item" onclick="showSubTab('settings-records')">
+                        <div class="settings-icon">🗂️</div>
+                        <div><h3>تعديل وحذف السجل</h3><p style="font-size:0.8rem; color:var(--text-muted);">البحث وتعديل أو حذف العمليات من السجل</p></div>
+                    </div>
                     <div class="settings-menu-item" onclick="openModal('modal-sec-auth')">
                         <div class="settings-icon">🔒</div>
                         <div><h3>إعدادات الأمان</h3><p style="font-size:0.8rem; color:var(--text-muted);">تغيير الباسوورد وسؤال الاسترجاع</p></div>
@@ -408,6 +412,42 @@
                             <button class="btn-text" style="font-size: 1.5rem; padding: 0;" onclick="openAddCategoryModal()">+</button>
                         </div>
                         <div class="category-grid" id="adminCategoriesGridEdit"></div>
+                    </div>
+                </div>
+
+                <!-- تعديل وحذف السجل -->
+                <div id="settings-records" style="display: none;">
+                    <div class="subtab-top-bar">
+                        <button class="back-icon-btn" onclick="showSubTab('settings-menu')" aria-label="رجوع للتخصيص">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        </button>
+                    </div>
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                            <h3 style="font-size: 1.1rem;">تعديل وحذف السجل</h3>
+                            <button class="btn-text" style="font-size: 0.8rem; padding: 0;" onclick="resetManageRecordsFilters()">مسح الفلاتر</button>
+                        </div>
+                        <div class="filters-container">
+                            <div class="filter-row">
+                                <input type="text" id="searchRecText" class="filter-input" style="padding: 9px 10px;" placeholder="🔍 ابحث بالاسم، الملاحظات، المبلغ، أو التاريخ..." oninput="renderManageRecordsList()">
+                            </div>
+                            <div class="filter-row">
+                                <select id="filterManageRecName" class="filter-input" onchange="renderManageRecordsList()"></select>
+                                <select id="filterManageRecCat" class="filter-input" onchange="renderManageRecordsList()"></select>
+                                <select id="filterManageRecStatus" class="filter-input" onchange="renderManageRecordsList()">
+                                    <option value="">كل الحالات</option>
+                                    <option value="approved">مقبول / معتمد</option>
+                                    <option value="pending">معلق</option>
+                                    <option value="rejected">مرفوض</option>
+                                </select>
+                            </div>
+                            <div class="filter-row">
+                                <select id="filterManageRecYear" class="filter-input" onchange="renderManageRecordsList()"></select>
+                                <select id="filterManageRecMonth" class="filter-input" onchange="renderManageRecordsList()"></select>
+                                <select id="filterManageRecDay" class="filter-input" onchange="renderManageRecordsList()"></select>
+                            </div>
+                        </div>
+                        <div id="adminManageRecordsList"></div>
                     </div>
                 </div>
             </div>
@@ -475,6 +515,39 @@
             <div style="background: #fff0f2; border: 1px solid var(--danger); padding: 15px; border-radius: var(--radius-md);">
                 <span style="display: block; font-size: 0.85rem; color: var(--danger); margin-bottom: 5px;">تم صرف</span>
                 <strong id="quickStatusSpent" style="font-size: 1.8rem; color: var(--danger);">0</strong> <span style="font-size: 0.9rem; color: var(--danger);">د.ا</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تعديل عملية في السجل -->
+    <div class="modal-overlay" id="modal-edit-record">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>تعديل العملية</h3>
+                <button class="btn-text" onclick="closeModal('modal-edit-record')">✕</button>
+            </div>
+            <input type="hidden" id="editRecId">
+            <div class="form-group"><label class="form-label">المبلغ (د.ا)</label><input type="number" step="any" id="editRecAmount" class="form-control"></div>
+            <div class="form-group"><label class="form-label">القسم</label><select id="editRecCat" class="form-control"></select></div>
+            <div class="form-group">
+                <label class="form-label">طريقة الدفع</label>
+                <select id="editRecMethod" class="form-control">
+                    <option value="كاش">كاش (نقدي)</option>
+                    <option value="فيزا">بطاقة بنكية (فيزا)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">الحالة</label>
+                <select id="editRecStatus" class="form-control">
+                    <option value="approved">مقبول / معتمد</option>
+                    <option value="pending">قيد الانتظار</option>
+                    <option value="rejected">مرفوض</option>
+                </select>
+            </div>
+            <div class="form-group"><label class="form-label">الملاحظات</label><input type="text" id="editRecNote" class="form-control"></div>
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button class="btn btn-primary" style="flex: 2;" onclick="saveRecordDetails()">حفظ التعديلات</button>
+                <button class="btn btn-danger" style="flex: 1;" onclick="deleteRecord()">حذف</button>
             </div>
         </div>
     </div>
@@ -668,7 +741,7 @@
             notifications: []
         };
 
-        // دالة جلب البيانات الأولية من Supabase فور فتح التطبيق
+        // دالة جلب وتحديث البيانات من Supabase
         async function loadFromSupabase() {
             if (!supabaseClient) return;
             try {
@@ -706,8 +779,8 @@
 
                 const badge = document.getElementById('dbStatusBadge');
                 if (badge) { badge.innerText = 'Online 🟢'; badge.style.color = 'var(--success)'; }
-                if (DB.currentRole === 'admin') renderAdmin();
-                if (DB.currentRole === 'user') renderUser();
+                if (DB.currentRole === 'admin') { renderAdmin(); updateBellBadge(); }
+                if (DB.currentRole === 'user') { renderUser(); updateBellBadge(); }
             } catch (err) {
                 console.error('خطأ في الاتصال بـ Supabase:', err);
             }
@@ -718,6 +791,11 @@
                 document.body.classList.add('ios-standalone');
             }
             loadFromSupabase();
+        });
+
+        // مزامنة تلقائية عند العودة للتطبيق من الخلفية
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') loadFromSupabase();
         });
 
         function clearAuthForms() {
@@ -811,7 +889,7 @@
             showToast('تم حفظ سؤال الأمان'); closeModal('modal-sec-qna');
         }
         function handleAdminLogin() { 
-            if(document.getElementById('adminPass').value === DB.adminConfig.pass) { DB.currentRole = 'admin'; clearAuthForms(); navTo('screen-admin-app'); renderAdmin(); updateBellBadge(); } 
+            if(document.getElementById('adminPass').value === DB.adminConfig.pass) { DB.currentRole = 'admin'; clearAuthForms(); navTo('screen-admin-app'); renderAdmin(); updateBellBadge(); loadFromSupabase(); } 
             else showToast('خطأ بالباسوورد', 'error'); 
         }
         function recoverAdminPassword() {
@@ -865,7 +943,15 @@
             if (navBtn) navBtn.classList.add('active');
             if(role === 'admin') { showSubTab('settings-menu'); renderAdmin(); }
         }
-        function showSubTab(subId) { ['settings-menu','settings-users','settings-categories'].forEach(id => document.getElementById(id).style.display = 'none'); document.getElementById(subId).style.display = 'block'; }
+        function showSubTab(subId) {
+            ['settings-menu','settings-users','settings-categories','settings-records'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'none';
+            });
+            const target = document.getElementById(subId);
+            if (target) target.style.display = 'block';
+            if (subId === 'settings-records') renderManageRecordsList();
+        }
         function confirmLogout() { if(confirm('خروج؟')) { DB.currentUser = null; DB.currentRole = null; navTo('screen-splash'); } }
         function toggleUserForms() { clearAuthForms(); const l = document.getElementById('form-user-login'); const r = document.getElementById('form-user-register'); l.style.display = l.style.display === 'none' ? 'block' : 'none'; r.style.display = r.style.display === 'none' ? 'block' : 'none'; }
         
@@ -873,7 +959,7 @@
             const inputName = document.getElementById('userLoginName').value.trim().replace(/\s+/g, ' ');
             const inputPass = document.getElementById('userLoginPass').value;
             const u = DB.users.find(u => u.name.trim().replace(/\s+/g, ' ') === inputName && u.pass === inputPass);
-            if(u) { if(u.status === 'pending') { showToast('حسابك قيد المراجعة', 'error'); return; } DB.currentUser = u.id; DB.currentRole = 'user'; clearAuthForms(); navTo('screen-user-app'); renderUser(); updateBellBadge(); } 
+            if(u) { if(u.status === 'pending') { showToast('حسابك قيد المراجعة', 'error'); return; } DB.currentUser = u.id; DB.currentRole = 'user'; clearAuthForms(); navTo('screen-user-app'); renderUser(); updateBellBadge(); loadFromSupabase(); } 
             else showToast('بيانات خاطئة', 'error');
         }
         
@@ -891,17 +977,53 @@
 
         /** ================= 4. الفلاتر ================= */
         function populateFilters() {
-            const nameSelects = [document.getElementById('filterExpName'), document.getElementById('filterReqName')];
-            nameSelects.forEach(select => { if(select) { select.innerHTML = '<option value="">كل الأفراد</option><option value="admin">الإدارة</option>'; DB.users.forEach(u => select.innerHTML += `<option value="${u.id}">${u.name}</option>`); } });
-            const catSelects = [document.getElementById('filterExpCat'), document.getElementById('filterReqCat')];
-            catSelects.forEach(select => { if(select) { select.innerHTML = '<option value="">كل الأقسام</option><option value="0">غير محدد</option>'; DB.categories.forEach(c => select.innerHTML += `<option value="${c.id}">${c.name}</option>`); } });
+            const nameSelects = [
+                document.getElementById('filterExpName'),
+                document.getElementById('filterReqName'),
+                document.getElementById('filterManageRecName')
+            ];
+            nameSelects.forEach(select => {
+                if(select) {
+                    const prev = select.value;
+                    select.innerHTML = '<option value="">كل الأفراد</option><option value="admin">الإدارة</option>';
+                    DB.users.forEach(u => select.innerHTML += `<option value="${u.id}">${u.name}</option>`);
+                    select.value = prev;
+                }
+            });
 
-            const yearOpts = '<option value="">السنوات</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option>';
+            const catSelects = [
+                document.getElementById('filterExpCat'),
+                document.getElementById('filterReqCat'),
+                document.getElementById('filterManageRecCat')
+            ];
+            catSelects.forEach(select => {
+                if(select) {
+                    const prev = select.value;
+                    select.innerHTML = '<option value="">كل الأقسام</option><option value="0">غير محدد</option>';
+                    DB.categories.forEach(c => select.innerHTML += `<option value="${c.id}">${c.name}</option>`);
+                    select.value = prev;
+                }
+            });
+
+            const yearOpts = '<option value="">السنوات</option><option value="2027">2027</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option>';
             let monthOpts = '<option value="">الأشهر</option>'; for(let i=1; i<=12; i++) monthOpts += `<option value="${String(i).padStart(2,'0')}">${i}</option>`;
             let dayOpts = '<option value="">الأيام</option>'; for(let i=1; i<=31; i++) dayOpts += `<option value="${String(i).padStart(2,'0')}">${i}</option>`;
-            ['Exp', 'Req'].forEach(prefix => {
-                const y = document.getElementById(`filter${prefix}Year`); if(y) y.innerHTML = yearOpts; const m = document.getElementById(`filter${prefix}Month`); if(m) m.innerHTML = monthOpts; const d = document.getElementById(`filter${prefix}Day`); if(d) d.innerHTML = dayOpts;
+            ['Exp', 'Req', 'ManageRec'].forEach(prefix => {
+                const y = document.getElementById(`filter${prefix}Year`);
+                if(y) { const prev = y.value; y.innerHTML = yearOpts; y.value = prev; }
+                const m = document.getElementById(`filter${prefix}Month`);
+                if(m) { const prev = m.value; m.innerHTML = monthOpts; m.value = prev; }
+                const d = document.getElementById(`filter${prefix}Day`);
+                if(d) { const prev = d.value; d.innerHTML = dayOpts; d.value = prev; }
             });
+        }
+
+        function resetManageRecordsFilters() {
+            ['searchRecText', 'filterManageRecName', 'filterManageRecCat', 'filterManageRecStatus', 'filterManageRecYear', 'filterManageRecMonth', 'filterManageRecDay'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            renderManageRecordsList();
         }
 
         function openMainQuickStatus() {
@@ -971,6 +1093,7 @@
                 });
             }
             renderRequestsHistory();
+            renderManageRecordsList();
 
             const uList = document.getElementById('adminActiveUsersList');
             if(uList) {
@@ -1012,7 +1135,7 @@
             }
         }
 
-        // ================= 6. الجداول الذكية =================
+        // ================= 6. الجداول الذكية وإدارة السجل =================
         function getFilteredTransactions(type = 'expenses') {
             let txs = []; const prefix = type === 'expenses' ? 'Exp' : 'Req';
             if(type === 'expenses') txs = DB.transactions.filter(t => t.status === 'approved').reverse();
@@ -1028,7 +1151,8 @@
             if(fCatId) txs = txs.filter(t => t.catId == fCatId);
             if (fYear || fMonth || fDay) {
                 txs = txs.filter(t => {
-                    const [y, m, d] = t.dateRaw.split('-');
+                    const datePart = t.dateRaw || (t.datetime ? t.datetime.split(' ')[0] : '');
+                    const [y, m, d] = datePart.split('-');
                     if (fYear && y !== fYear) return false; if (fMonth && m !== fMonth) return false; if (fDay && d !== fDay) return false; return true;
                 });
             }
@@ -1053,6 +1177,160 @@
                 tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${t.note || '-'}</td><td><span class="badge ${badgeClass}">${statusTxt}</span></td></tr>`;
             });
             const btn = document.getElementById('btnViewAllReq'); if(btn) btn.style.display = (showAll || txs.length <= 10) ? 'none' : 'block';
+        }
+
+        function renderManageRecordsList() {
+            const list = document.getElementById('adminManageRecordsList');
+            if (!list) return;
+            list.innerHTML = '';
+
+            const q = (document.getElementById('searchRecText')?.value || '').trim().toLowerCase();
+            const fName = document.getElementById('filterManageRecName')?.value || '';
+            const fCat = document.getElementById('filterManageRecCat')?.value || '';
+            const fStat = document.getElementById('filterManageRecStatus')?.value || '';
+            const fYear = document.getElementById('filterManageRecYear')?.value || '';
+            const fMonth = document.getElementById('filterManageRecMonth')?.value || '';
+            const fDay = document.getElementById('filterManageRecDay')?.value || '';
+
+            let txs = DB.transactions.slice().reverse();
+            if (fName) {
+                if (fName === 'admin') txs = txs.filter(t => t.userId === 'admin');
+                else txs = txs.filter(t => t.userId == fName);
+            }
+            if (fCat) txs = txs.filter(t => t.catId == fCat);
+            if (fStat) txs = txs.filter(t => t.status === fStat);
+            if (fYear || fMonth || fDay) {
+                txs = txs.filter(t => {
+                    const datePart = t.dateRaw || (t.datetime ? t.datetime.split(' ')[0] : '');
+                    const [y, m, d] = datePart.split('-');
+                    if (fYear && y !== fYear) return false;
+                    if (fMonth && m !== fMonth) return false;
+                    if (fDay && d !== fDay) return false;
+                    return true;
+                });
+            }
+            if (q) {
+                txs = txs.filter(t => {
+                    const haystack = `${getUserName(t.userId)} ${getCatName(t.catId)} ${t.note || ''} ${t.amount} ${t.datetime || ''} ${t.dateRaw || ''} ${t.method || ''}`.toLowerCase();
+                    return haystack.includes(q);
+                });
+            }
+
+            if (txs.length === 0) {
+                list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:15px 0; font-size:0.9rem;">لا توجد عمليات مطابقة</p>';
+                return;
+            }
+
+            txs.forEach(t => {
+                const statusTxt = t.status === 'approved' ? 'مقبول / معتمد' : t.status === 'rejected' ? 'مرفوض' : 'معلق';
+                const bClass = t.status === 'approved' ? 'badge-success' : t.status === 'rejected' ? 'badge-danger' : 'badge-pending';
+                list.innerHTML += `
+                    <div class="user-manage-card">
+                        <div class="user-manage-header">
+                            <div>
+                                <h4 style="margin:0; font-size:0.95rem;">${getUserName(t.userId)}</h4>
+                                <span style="font-size:0.78rem; color:var(--text-muted);">${getCatName(t.catId)} • ${t.method || '-'}</span>
+                            </div>
+                            <div style="text-align:left;">
+                                <strong style="color:var(--danger); display:block; font-size:1rem;">${t.amount} د.ا</strong>
+                                <span class="badge ${bClass}">${statusTxt}</span>
+                            </div>
+                        </div>
+                        <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px; display:flex; flex-direction:column; gap:3px;">
+                            <span>📝 ${t.note || 'بدون ملاحظات'}</span>
+                            <span>🕒 ${t.datetime}</span>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn btn-outline" style="padding:8px; font-size:0.85rem; flex:1;" onclick="openEditRecordModal(${t.id})">تعديل ✏️</button>
+                            <button class="btn btn-danger" style="padding:8px; font-size:0.85rem; flex:1;" onclick="deleteRecord(${t.id})">حذف 🗑️</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function openEditRecordModal(recId) {
+            const tx = DB.transactions.find(t => t.id === recId);
+            if (!tx) return;
+            document.getElementById('editRecId').value = tx.id;
+            document.getElementById('editRecAmount').value = tx.amount;
+            const catSel = document.getElementById('editRecCat');
+            catSel.innerHTML = '<option value="0">غير محدد</option>';
+            DB.categories.forEach(c => catSel.innerHTML += `<option value="${c.id}">${c.name}</option>`);
+            catSel.value = tx.catId;
+            document.getElementById('editRecMethod').value = tx.method || 'كاش';
+            document.getElementById('editRecStatus').value = tx.status || 'approved';
+            document.getElementById('editRecNote').value = tx.note || '';
+            openModal('modal-edit-record');
+        }
+
+        async function saveRecordDetails() {
+            const id = Number(document.getElementById('editRecId').value);
+            const tx = DB.transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            const amount = parseFloat(document.getElementById('editRecAmount').value);
+            if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغاً صحيحاً', 'error'); return; }
+
+            const catId = parseInt(document.getElementById('editRecCat').value);
+            const method = document.getElementById('editRecMethod').value;
+            const status = document.getElementById('editRecStatus').value;
+            const note = document.getElementById('editRecNote').value.trim();
+
+            if (supabaseClient) {
+                try {
+                    const { error } = await supabaseClient.from('transactions').update({ amount, catId, method, status, note }).eq('id', id);
+                    if (error) {
+                        console.error(error);
+                        showToast('تعذر حفظ التعديل على السحابة', 'error');
+                        return;
+                    }
+                } catch(e) {
+                    console.error(e);
+                    showToast('تعذر الاتصال بقاعدة البيانات', 'error');
+                    return;
+                }
+            }
+
+            tx.amount = amount;
+            tx.catId = catId;
+            tx.method = method;
+            tx.status = status;
+            tx.note = note;
+
+            closeModal('modal-edit-record');
+            renderAdmin();
+            showToast('تم تعديل العملية وتحديث السجل والطلبات');
+        }
+
+        async function deleteRecord(recId = null) {
+            const id = recId !== null ? Number(recId) : Number(document.getElementById('editRecId').value);
+            if (!id) return;
+            if (!confirm('تأكيد حذف هذه العملية نهائياً من السجل وسجل الطلبات ومن عند المستخدم؟')) return;
+
+            if (supabaseClient) {
+                try {
+                    const { error: txErr } = await supabaseClient.from('transactions').delete().eq('id', id);
+                    if (txErr) {
+                        console.error(txErr);
+                        showToast('حدث خطأ أثناء الحذف من قاعدة البيانات', 'error');
+                        return;
+                    }
+                    await supabaseClient.from('notifications').delete().eq('reqId', id);
+                } catch(e) {
+                    console.error(e);
+                    showToast('تعذر الاتصال بقاعدة البيانات', 'error');
+                    return;
+                }
+            }
+
+            DB.transactions = DB.transactions.filter(t => Number(t.id) !== id);
+            DB.notifications = DB.notifications.filter(n => Number(n.reqId) !== id);
+
+            closeModal('modal-edit-record');
+            renderAdmin();
+            updateBellBadge();
+            showToast('تم حذف العملية نهائياً من السجل والطلبات ومن عند المستخدم');
         }
 
         async function processReq(reqId, action) {
@@ -1162,7 +1440,9 @@
 
         // ================= 9. المستخدم والإضافة =================
         function renderUser() {
-            const u = DB.users.find(u => u.id === DB.currentUser); document.getElementById('userGreetingTitle').innerText = `مرحباً، ${u.name.split(' ')[0]}`;
+            const u = DB.users.find(u => u.id === DB.currentUser);
+            if (!u) return;
+            document.getElementById('userGreetingTitle').innerText = `مرحباً، ${u.name.split(' ')[0]}`;
             document.getElementById('userBudgetCard').style.display = u.canViewBudget ? 'block' : 'none'; document.getElementById('userVisibleBudgetTxt').innerText = `${DB.totalBudget - getTotalSpent()} د.ا`;
             const list = document.getElementById('userTransactionsList'); list.innerHTML = '';
             const myTxs = DB.transactions.filter(t => t.userId == u.id).reverse();
