@@ -1,3 +1,12 @@
+أكيد، أضفتلك شاشة افتتاحية **(Opening Screen)** بتشتغل أول ما تفتح التطبيق مثل التطبيقات الأصلية، وبتستفيد من وقتها بالخلفية عشان يكون التطبيق لحّق يتصل بـ Supabase ويظهرلك **Online 🟢** جاهز فور اختفائها:
+
+* **الشعار والتصميم:** خلفية زرقاء متدرجة متناسقة مع ألوان شعارك، وبالوسط شعار التطبيق `iconII.png` بحواف ناعمة وظل خفيف.
+* **أنيميشن سلس:** ظهور تدريجي وتكبير ناعم للشعار، يتبعه نص "إدارة المصروف العائلي" مع شريط تحميل رفيع باللون الأبيض.
+* **انتقال سريع:** بتستمر حوالي ثانية ونصف (1.7 ثانية) وبعدها بتختفي بنعومة مباشرة على شاشة التطبيق الرئيسية، وما بتأثر على الطباعة أبداً.
+
+انسخ الكود الكامل واستبدل به ملف `index.html` (نفس كودك الأخير بالكامل مع إضافة الشاشة الافتتاحية فقط):
+
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -12,7 +21,7 @@
 
     <!-- تحويل الموقع لتطبيق مستقل على الأندرويد -->
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#f0f2f5">
+    <meta name="theme-color" content="#0064e0">
 
     <!-- أيقونة التطبيق على شاشة التليفون الرئيسية -->
     <link rel="apple-touch-icon" href="iconII.png">
@@ -39,6 +48,43 @@
             display: flex; flex-direction: column; overflow: hidden;
             padding-top: env(safe-area-inset-top);
         }
+
+        /* ================= شاشة الافتتاحية (Opening Screen) ================= */
+        #app-intro-splash {
+            position: fixed; inset: 0; z-index: 9999;
+            background: linear-gradient(145deg, #0074f0 0%, #004bb8 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.45s ease, transform 0.45s ease, visibility 0.45s ease;
+        }
+        #app-intro-splash.hide {
+            opacity: 0; transform: scale(1.05); visibility: hidden; pointer-events: none;
+        }
+        .intro-logo-wrap {
+            width: 145px; height: 145px; border-radius: 34px; overflow: hidden;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+            animation: introPop 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            opacity: 0; transform: scale(0.75) translateY(15px);
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .intro-logo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .intro-subtitle {
+            color: rgba(255, 255, 255, 0.92); font-size: 1rem; font-weight: 600;
+            margin-top: 20px; letter-spacing: 0.3px;
+            opacity: 0; animation: introFadeUp 0.6s ease 0.35s forwards;
+        }
+        .intro-loader {
+            width: 115px; height: 4px; background: rgba(255, 255, 255, 0.25);
+            border-radius: 10px; margin-top: 26px; overflow: hidden;
+            opacity: 0; animation: introFadeUp 0.5s ease 0.45s forwards;
+        }
+        .intro-loader-bar {
+            width: 0%; height: 100%; background: #ffffff; border-radius: 10px;
+            animation: introProgress 1.3s cubic-bezier(0.4, 0, 0.2, 1) 0.35s forwards;
+        }
+        @keyframes introPop { to { opacity: 1; transform: scale(1) translateY(0); } }
+        @keyframes introFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes introProgress { to { width: 100%; } }
 
         .screen { display: none; padding: 20px; flex-grow: 1; overflow-y: auto; padding-bottom: calc(100px + env(safe-area-inset-bottom)); animation: slideUp 0.4s ease-out forwards; opacity: 0; }
         .screen.active { display: block; opacity: 1; }
@@ -172,7 +218,7 @@
         .print-only { display: none; }
         @media print {
             body { background: white; margin: 0; padding: 0; overflow: visible; height: auto; }
-            .app-container, .modal-overlay, #toast-container, .fab, .bottom-nav { display: none !important; }
+            .app-container, .modal-overlay, #toast-container, .fab, .bottom-nav, #app-intro-splash { display: none !important; }
             .print-only { display: block !important; width: 100%; padding: 20px; direction: rtl; color: black; font-family: sans-serif; }
             .print-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
             .print-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
@@ -182,6 +228,15 @@
     </style>
 </head>
 <body>
+
+    <!-- شاشة افتتاحية التطبيق -->
+    <div id="app-intro-splash">
+        <div class="intro-logo-wrap">
+            <img src="iconII.png" alt="مصروفنا" onerror="this.style.display='none'; this.parentElement.innerHTML='<span style=&quot;font-size:4rem;&quot;>🏠</span>';">
+        </div>
+        <p class="intro-subtitle">إدارة المصروف العائلي</p>
+        <div class="intro-loader"><div class="intro-loader-bar"></div></div>
+    </div>
 
     <div id="toast-container" style="position: fixed; top: calc(20px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none;"></div>
     <div id="printArea" class="print-only"></div>
@@ -791,6 +846,15 @@
                 document.body.classList.add('ios-standalone');
             }
             loadFromSupabase();
+
+            // إخفاء شاشة الافتتاحية بسلاسة بعد انتهاء الأنيميشن
+            setTimeout(() => {
+                const intro = document.getElementById('app-intro-splash');
+                if (intro) {
+                    intro.classList.add('hide');
+                    setTimeout(() => intro.remove(), 500);
+                }
+            }, 1700);
         });
 
         // مزامنة تلقائية عند العودة للتطبيق من الخلفية
@@ -1496,3 +1560,7 @@
     </script>
 </body>
 </html>
+
+```
+
+ارفع النسخة الجديدة على GitHub، وسكّر التطبيق من الخلفية وارجع افتحه عشان تشوف الافتتاحية مباشرة. إذا حابب تغيّر مدتها أو لون الخلفية (مثلاً لأبيض بدل أزرق) خبرني بعدّلك إياها بثانية.
