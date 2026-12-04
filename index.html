@@ -128,7 +128,9 @@
         .form-group { margin-bottom: 16px; text-align: right; }
         .form-label { display: block; margin-bottom: 6px; font-size: 0.9rem; font-weight: 600; color: var(--text-muted); }
         .form-control { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 1rem; background: var(--bg-main); }
-        .checkbox-label { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--bg-main); border-radius: 8px; margin-bottom: 8px; cursor: pointer; border: 1px solid transparent; transition: 0.2s; }
+        .checkbox-label { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--bg-main); border-radius: 8px; margin-bottom: 8px; cursor: pointer; border: 1px solid transparent; transition: 0.2s; font-size: 0.9rem; color: var(--text-main); }
+        .remember-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; cursor: pointer; font-size: 0.9rem; color: var(--text-muted); user-select: none; }
+        .remember-row input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
         
         .bottom-nav {
             position: fixed; bottom: 0; left: 0; right: 0; margin: 0 auto;
@@ -261,6 +263,10 @@
                 </div>
                 <div class="card">
                     <input type="password" id="adminPass" class="form-control" placeholder="الباسوورد">
+                    <label class="remember-row">
+                        <input type="checkbox" id="adminRememberMe">
+                        <span>تذكرني على هذا الجهاز</span>
+                    </label>
                     <button class="btn btn-primary" style="margin-top: 15px;" onclick="handleAdminLogin()">دخول</button>
                     <button class="btn-text" style="width: 100%; margin-top: 15px; font-size: 0.85rem;" onclick="openModal('modal-recover-pass')">نسيت كلمة المرور؟</button>
                 </div>
@@ -279,6 +285,10 @@
                     <div class="card">
                         <input type="text" id="userLoginName" class="form-control" placeholder="الاسم (اسم المستخدم)" style="margin-bottom: 10px;">
                         <input type="password" id="userLoginPass" class="form-control" placeholder="كلمة المرور">
+                        <label class="remember-row">
+                            <input type="checkbox" id="userRememberMe" checked>
+                            <span>تذكرني على هذا الجهاز</span>
+                        </label>
                         <button class="btn btn-primary" style="margin-top: 15px;" onclick="handleUserLogin()">دخول</button>
                     </div>
                     <button class="btn-text" style="width: 100%; margin-top: 10px;" onclick="toggleUserForms()">مستخدم جديد؟ إنشاء حساب</button>
@@ -770,6 +780,7 @@
         /** ================= 1. تهيئة Supabase وقاعدة البيانات ================= */
         const SUPABASE_URL = 'https://yjcmuypwxtieyhcvsvkj.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_VODZk7_CrTNSejV7KQY_Vg_Nf7piV9M';
+        const SESSION_KEY = 'masroufna_session';
         
         const supabaseClient = (SUPABASE_URL !== 'YOUR_SUPABASE_URL' && window.supabase) 
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) 
@@ -793,9 +804,77 @@
             notifications: []
         };
 
+        /** ================= إدارة الجلسة (تذكرني) ================= */
+        function saveSession(data) {
+            try { localStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch (e) {}
+        }
+        function getSavedSession() {
+            try {
+                const raw = localStorage.getItem(SESSION_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) { return null; }
+        }
+        function clearSession() {
+            try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+        }
+
+        function syncSavedSessionState(isAuthoritative = false) {
+            const saved = getSavedSession();
+
+            // إذا كان المستخدم داخل التطبيق فعلاً، نتحقق إن حسابه وكلمة مروره ما زالوا صالحين
+            if (DB.currentRole === 'user' && isAuthoritative) {
+                const u = DB.users.find(x => Number(x.id) === Number(DB.currentUser));
+                const passInvalid = saved && saved.role === 'user' && Number(saved.userId) === Number(DB.currentUser) && saved.pass !== u?.pass;
+                if (!u || u.status !== 'approved' || passInvalid) {
+                    clearSession();
+                    DB.currentUser = null; DB.currentRole = null;
+                    navTo('screen-splash');
+                    showToast('تم تحديث بيانات حسابك، يرجى تسجيل الدخول مجدداً', 'error');
+                    return;
+                }
+            }
+            if (DB.currentRole === 'admin' && isAuthoritative) {
+                if (saved && saved.role === 'admin' && saved.pass !== DB.adminConfig.pass) {
+                    clearSession();
+                    DB.currentRole = null;
+                    navTo('screen-splash');
+                    showToast('تم تغيير كلمة مرور الإدارة، يرجى تسجيل الدخول مجدداً', 'error');
+                    return;
+                }
+            }
+
+            // الدخول التلقائي عند فتح التطبيق إذا لم يكن هناك دور نشط بعد
+            if (!DB.currentRole && saved) {
+                if (saved.role === 'admin') {
+                    if (saved.pass === DB.adminConfig.pass) {
+                        DB.currentRole = 'admin';
+                        navTo('screen-admin-app');
+                        renderAdmin();
+                        updateBellBadge();
+                    } else if (isAuthoritative) {
+                        clearSession();
+                    }
+                } else if (saved.role === 'user') {
+                    const u = DB.users.find(x => Number(x.id) === Number(saved.userId));
+                    if (u && u.status === 'approved' && u.pass === saved.pass) {
+                        DB.currentUser = u.id;
+                        DB.currentRole = 'user';
+                        navTo('screen-user-app');
+                        renderUser();
+                        updateBellBadge();
+                    } else if (isAuthoritative) {
+                        clearSession();
+                    }
+                }
+            }
+        }
+
         // دالة جلب وتحديث البيانات من Supabase
         async function loadFromSupabase() {
-            if (!supabaseClient) return;
+            if (!supabaseClient) {
+                syncSavedSessionState(false);
+                return;
+            }
             try {
                 const [cfgRes, usrRes, catRes, txRes, notifRes] = await Promise.all([
                     supabaseClient.from('config').select('*').eq('id', 1).single(),
@@ -831,10 +910,14 @@
 
                 const badge = document.getElementById('dbStatusBadge');
                 if (badge) { badge.innerText = 'Online 🟢'; badge.style.color = 'var(--success)'; }
+
+                syncSavedSessionState(true);
+
                 if (DB.currentRole === 'admin') { renderAdmin(); updateBellBadge(); }
                 if (DB.currentRole === 'user') { renderUser(); updateBellBadge(); }
             } catch (err) {
                 console.error('خطأ في الاتصال بـ Supabase:', err);
+                syncSavedSessionState(false);
             }
         }
 
@@ -928,6 +1011,8 @@
             if(!np) { showToast('أدخل كلمة المرور الجديدة', 'error'); return; }
             if(np !== cp) { showToast('كلمة المرور غير متطابقة', 'error'); return; }
             DB.adminConfig.pass = np; 
+            const saved = getSavedSession();
+            if (saved && saved.role === 'admin') saveSession({ role: 'admin', pass: np });
             if(supabaseClient) { try { await supabaseClient.from('config').update({pass: np}).eq('id', 1); } catch(e){ console.error(e); } }
             showToast('تم تغيير كلمة المرور بنجاح'); closeModal('modal-sec-pass');
         }
@@ -941,6 +1026,10 @@
             if (!newP) { showToast('أدخل كلمة المرور الجديدة', 'error'); return; }
             if (newP !== confP) { showToast('كلمة المرور غير متطابقة', 'error'); return; }
             u.pass = newP;
+            const saved = getSavedSession();
+            if (saved && saved.role === 'user' && Number(saved.userId) === Number(u.id)) {
+                saveSession({ role: 'user', userId: u.id, pass: newP });
+            }
             if (supabaseClient) { try { await supabaseClient.from('users').update({ pass: newP }).eq('id', u.id); } catch(e){ console.error(e); } }
             showToast('تم تغيير كلمة المرور بنجاح');
             closeModal('modal-user-change-pass');
@@ -953,8 +1042,17 @@
             showToast('تم حفظ سؤال الأمان'); closeModal('modal-sec-qna');
         }
         function handleAdminLogin() { 
-            if(document.getElementById('adminPass').value === DB.adminConfig.pass) { DB.currentRole = 'admin'; clearAuthForms(); navTo('screen-admin-app'); renderAdmin(); updateBellBadge(); loadFromSupabase(); } 
-            else showToast('خطأ بالباسوورد', 'error'); 
+            if(document.getElementById('adminPass').value === DB.adminConfig.pass) {
+                DB.currentRole = 'admin';
+                if (document.getElementById('adminRememberMe')?.checked) {
+                    saveSession({ role: 'admin', pass: DB.adminConfig.pass });
+                } else {
+                    clearSession();
+                }
+                clearAuthForms(); navTo('screen-admin-app'); renderAdmin(); updateBellBadge(); loadFromSupabase();
+            } else {
+                showToast('خطأ بالباسوورد', 'error');
+            }
         }
         function recoverAdminPassword() {
             if(document.getElementById('recoveryAnswerInput').value.trim() === DB.adminConfig.recoveryA) { showToast(`كلمة المرور هي: ${DB.adminConfig.pass}`, 'success'); closeModal('modal-recover-pass'); document.getElementById('recoveryAnswerInput').value = ''; } else showToast('الإجابة غير صحيحة', 'error');
@@ -1016,15 +1114,31 @@
             if (target) target.style.display = 'block';
             if (subId === 'settings-records') renderManageRecordsList();
         }
-        function confirmLogout() { if(confirm('خروج؟')) { DB.currentUser = null; DB.currentRole = null; navTo('screen-splash'); } }
+        function confirmLogout() {
+            if(confirm('خروج؟')) {
+                clearSession();
+                DB.currentUser = null; DB.currentRole = null;
+                navTo('screen-splash');
+            }
+        }
         function toggleUserForms() { clearAuthForms(); const l = document.getElementById('form-user-login'); const r = document.getElementById('form-user-register'); l.style.display = l.style.display === 'none' ? 'block' : 'none'; r.style.display = r.style.display === 'none' ? 'block' : 'none'; }
         
         function handleUserLogin() { 
             const inputName = document.getElementById('userLoginName').value.trim().replace(/\s+/g, ' ');
             const inputPass = document.getElementById('userLoginPass').value;
             const u = DB.users.find(u => u.name.trim().replace(/\s+/g, ' ') === inputName && u.pass === inputPass);
-            if(u) { if(u.status === 'pending') { showToast('حسابك قيد المراجعة', 'error'); return; } DB.currentUser = u.id; DB.currentRole = 'user'; clearAuthForms(); navTo('screen-user-app'); renderUser(); updateBellBadge(); loadFromSupabase(); } 
-            else showToast('بيانات خاطئة', 'error');
+            if(u) {
+                if(u.status === 'pending') { showToast('حسابك قيد المراجعة', 'error'); return; }
+                DB.currentUser = u.id; DB.currentRole = 'user';
+                if (document.getElementById('userRememberMe')?.checked) {
+                    saveSession({ role: 'user', userId: u.id, pass: u.pass });
+                } else {
+                    clearSession();
+                }
+                clearAuthForms(); navTo('screen-user-app'); renderUser(); updateBellBadge(); loadFromSupabase();
+            } else {
+                showToast('بيانات خاطئة', 'error');
+            }
         }
         
         async function handleUserRegister() {
