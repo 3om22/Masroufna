@@ -150,6 +150,39 @@
         .badge-danger { background: #ffe3e3; color: #c92a2a; }
         .badge-pending { background: #fef0cd; color: #855a00; }
 
+        /* صندوق تمرير طلبات المستخدم (يعرض حوالي 5 طلبات ويتحمل 5 بـ 5 عند السكرول) */
+        .user-tx-scroll-box {
+            max-height: 395px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            background: var(--bg-main);
+            padding: 6px 10px;
+        }
+        .user-tx-card {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding: 11px 10px; margin: 6px 0;
+            background: var(--bg-card);
+            border-radius: 10px;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            cursor: pointer; transition: 0.18s;
+        }
+        .user-tx-card:active { transform: scale(0.985); background: #f4f8ff; border-color: var(--primary); }
+        .user-tx-info { min-width: 0; flex: 1; }
+        .user-tx-info h4 { font-size: 0.92rem; color: var(--text-main); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-tx-note { font-size: 0.8rem; color: var(--text-main); opacity: 0.85; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-tx-meta { font-size: 0.72rem; color: var(--text-muted); display: block; }
+        .user-tx-load-more {
+            text-align: center; padding: 10px 6px; font-size: 0.78rem; font-weight: 600;
+            color: var(--primary); cursor: pointer; user-select: none;
+        }
+        .tx-detail-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem;
+        }
+        .tx-detail-row:last-child { border-bottom: none; }
+
         .progress-circle { position: relative; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
         .progress-inner { position: absolute; inset: 15px; background: var(--bg-card); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
         .category-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px;}
@@ -530,8 +563,30 @@
                 <h2 id="userVisibleBudgetTxt" style="font-size: 2rem; color: var(--success); margin: 10px 0;">0</h2>
             </div>
             <div class="card">
-                <h3 style="margin-bottom: 15px;">سجل مصاريفي</h3>
-                <div id="userTransactionsList"></div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <h3 style="font-size: 1.1rem;">سجل مصاريفي</h3>
+                    <button class="btn-text" style="font-size: 0.8rem; padding: 0;" onclick="resetUserTxFilters()">مسح الفلاتر</button>
+                </div>
+
+                <!-- بحث وفلاتر طلبات المستخدم -->
+                <div class="filters-container" style="margin-bottom: 12px;">
+                    <div class="filter-row">
+                        <input type="text" id="userSearchTx" class="filter-input" style="padding: 9px 10px;" placeholder="🔍 ابحث في طلباتك (مثلاً: خبز)..." oninput="onUserTxFilterChange()">
+                    </div>
+                    <div class="filter-row">
+                        <select id="userFilterCat" class="filter-input" onchange="onUserTxFilterChange()"></select>
+                    </div>
+                    <div class="filter-row">
+                        <select id="userFilterYear" class="filter-input" onchange="onUserTxFilterChange()"></select>
+                        <select id="userFilterMonth" class="filter-input" onchange="onUserTxFilterChange()"></select>
+                        <select id="userFilterDay" class="filter-input" onchange="onUserTxFilterChange()"></select>
+                    </div>
+                </div>
+
+                <!-- إطار التمرير الداخلي (يعرض 5 طلبات ويتحمل خمسات عند السكرول) -->
+                <div class="user-tx-scroll-box" id="userTxScrollBox" onscroll="handleUserTxScroll(this)">
+                    <div id="userTransactionsList"></div>
+                </div>
             </div>
         </div>
 
@@ -550,6 +605,39 @@
     <button class="fab" id="userDraggableFab" style="display: none;" onclick="openExpenseModal('user')">+</button>
 
     <!-- ================= النوافذ المنبثقة ================= -->
+
+    <!-- نافذة ملخص طلب المستخدم -->
+    <div class="modal-overlay" id="modal-user-tx-details">
+        <div class="modal-content" style="max-width: 360px; position: relative;">
+            <div class="modal-header" style="margin-bottom: 14px;">
+                <h3 style="font-size: 1.1rem;">ملخص الطلب</h3>
+                <button class="btn-text" onclick="closeModal('modal-user-tx-details')">✕</button>
+            </div>
+            <div style="text-align: center; margin-bottom: 16px;">
+                <div id="txDetIcon" style="font-size: 3rem; margin-bottom: 6px;">📁</div>
+                <h3 id="txDetCat" style="font-size: 1.15rem; margin-bottom: 8px;">اسم القسم</h3>
+                <span id="txDetStatusBadge" class="badge badge-pending">قيد الانتظار</span>
+            </div>
+            <div style="background: var(--bg-main); padding: 14px; border-radius: var(--radius-md); text-align: center; margin-bottom: 14px;">
+                <span style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px;">المبلغ المطلوب</span>
+                <strong id="txDetAmount" style="font-size: 1.7rem; color: var(--primary);">0</strong> <span style="font-size: 0.9rem; color: var(--primary); font-weight: 600;">د.ا</span>
+            </div>
+            <div style="margin-bottom: 12px;">
+                <div class="tx-detail-row">
+                    <span style="color: var(--text-muted);">💳 طريقة الدفع</span>
+                    <strong id="txDetMethod">-</strong>
+                </div>
+                <div class="tx-detail-row">
+                    <span style="color: var(--text-muted);">🕒 التاريخ والوقت</span>
+                    <strong id="txDetDate" style="font-size: 0.85rem; direction: ltr;">-</strong>
+                </div>
+            </div>
+            <div style="background: var(--bg-main); padding: 12px; border-radius: var(--radius-md); text-align: right;">
+                <span style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 5px;">📝 الملاحظات</span>
+                <p id="txDetNote" style="font-size: 0.92rem; color: var(--text-main); line-height: 1.5; word-break: break-word;">-</p>
+            </div>
+        </div>
+    </div>
     
     <div class="modal-overlay" id="modal-main-quick-status">
         <div class="modal-content" style="max-width: 320px; text-align: center; position: relative;">
@@ -804,6 +892,12 @@
             notifications: []
         };
 
+        let userTxDisplayLimit = 5;
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
         /** ================= إدارة الجلسة (تذكرني) ================= */
         function saveSession(data) {
             try { localStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch (e) {}
@@ -859,6 +953,7 @@
                     if (u && u.status === 'approved' && u.pass === saved.pass) {
                         DB.currentUser = u.id;
                         DB.currentRole = 'user';
+                        userTxDisplayLimit = 5;
                         navTo('screen-user-app');
                         renderUser();
                         updateBellBadge();
@@ -1118,6 +1213,7 @@
             if(confirm('خروج؟')) {
                 clearSession();
                 DB.currentUser = null; DB.currentRole = null;
+                clearUserTxFiltersState();
                 navTo('screen-splash');
             }
         }
@@ -1135,6 +1231,7 @@
                 } else {
                     clearSession();
                 }
+                clearUserTxFiltersState();
                 clearAuthForms(); navTo('screen-user-app'); renderUser(); updateBellBadge(); loadFromSupabase();
             } else {
                 showToast('بيانات خاطئة', 'error');
@@ -1267,7 +1364,7 @@
                             cliqHtml = `<div style="font-size:0.82rem; color:var(--text-muted); margin-top:8px;">💳 كليك: غير مسجل</div>`;
                         }
                     }
-                    reqList.innerHTML += `<div class="list-item" style="flex-direction: column; align-items: stretch; gap: 10px;"><div class="item-info"><h4>${getUserName(req.userId)} طلب ${req.amount} د.ا</h4><div class="item-meta" style="display:flex; gap:12px; font-size:0.85rem; color:var(--text-muted); margin-top:4px;"><span>💳 ${req.method}</span><span>📝 ${req.note || '-'}</span></div>${cliqHtml}</div><div style="display:flex; align-items: center; gap: 10px; background: var(--bg-main); padding: 5px; border-radius: 5px;"><span style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">الخصم من:</span><select id="reqCat_${req.id}" class="form-control" style="padding: 5px; font-size: 0.85rem;">${catOpts}</select></div><div style="display:flex; gap:10px;"><button class="btn btn-primary" style="padding: 8px;" onclick="processReq(${req.id}, 'approved')">قبول وتأكيد</button><button class="btn btn-outline" style="padding: 8px;" onclick="processReq(${req.id}, 'rejected')">رفض</button></div></div>`;
+                    reqList.innerHTML += `<div class="list-item" style="flex-direction: column; align-items: stretch; gap: 10px;"><div class="item-info"><h4>${getUserName(req.userId)} طلب ${req.amount} د.ا</h4><div class="item-meta" style="display:flex; gap:12px; font-size:0.85rem; color:var(--text-muted); margin-top:4px;"><span>💳 ${req.method}</span><span>📝 ${escapeHtml(req.note || '-')}</span></div>${cliqHtml}</div><div style="display:flex; align-items: center; gap: 10px; background: var(--bg-main); padding: 5px; border-radius: 5px;"><span style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">الخصم من:</span><select id="reqCat_${req.id}" class="form-control" style="padding: 5px; font-size: 0.85rem;">${catOpts}</select></div><div style="display:flex; gap:10px;"><button class="btn btn-primary" style="padding: 8px;" onclick="processReq(${req.id}, 'approved')">قبول وتأكيد</button><button class="btn btn-outline" style="padding: 8px;" onclick="processReq(${req.id}, 'rejected')">رفض</button></div></div>`;
                 });
             }
             renderRequestsHistory();
@@ -1342,7 +1439,7 @@
             const tbody = document.getElementById('adminExpensesTableBody'); if(!tbody) return; tbody.innerHTML = '';
             let txs = getFilteredTransactions('expenses'); if(!showAll && txs.length > 10) txs = txs.slice(0, 10);
             if(txs.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">لا توجد بيانات مطابقة</td></tr>'; return; }
-            txs.forEach(t => tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${t.note || '-'}</td><td style="font-size:0.75rem;">${t.datetime}</td></tr>`);
+            txs.forEach(t => tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${escapeHtml(t.note || '-')}</td><td style="font-size:0.75rem;">${t.datetime}</td></tr>`);
             const btn = document.getElementById('btnViewAllExp'); if(btn) btn.style.display = (showAll || txs.length <= 10) ? 'none' : 'block';
         }
 
@@ -1352,7 +1449,7 @@
             if(txs.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">لا توجد بيانات مطابقة</td></tr>'; return; }
             txs.forEach(t => {
                 let badgeClass = t.status === 'approved' ? 'badge-success' : 'badge-danger'; let statusTxt = t.status === 'approved' ? 'مقبول' : 'مرفوض';
-                tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${t.note || '-'}</td><td><span class="badge ${badgeClass}">${statusTxt}</span></td></tr>`;
+                tbody.innerHTML += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="color:var(--danger); direction:ltr; font-weight:bold;">${t.amount}</td><td style="font-size:0.75rem;">${escapeHtml(t.note || '-')}</td><td><span class="badge ${badgeClass}">${statusTxt}</span></td></tr>`;
             });
             const btn = document.getElementById('btnViewAllReq'); if(btn) btn.style.display = (showAll || txs.length <= 10) ? 'none' : 'block';
         }
@@ -1415,7 +1512,7 @@
                             </div>
                         </div>
                         <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px; display:flex; flex-direction:column; gap:3px;">
-                            <span>📝 ${t.note || 'بدون ملاحظات'}</span>
+                            <span>📝 ${escapeHtml(t.note || 'بدون ملاحظات')}</span>
                             <span>🕒 ${t.datetime}</span>
                         </div>
                         <div style="display:flex; gap:8px;">
@@ -1617,21 +1714,173 @@
         }
 
         // ================= 9. المستخدم والإضافة =================
+        function clearUserTxFiltersState() {
+            userTxDisplayLimit = 5;
+            ['userSearchTx', 'userFilterCat', 'userFilterYear', 'userFilterMonth', 'userFilterDay'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+        }
+
+        function populateUserFilters(u) {
+            const catSel = document.getElementById('userFilterCat');
+            if (catSel) {
+                const prev = catSel.value;
+                catSel.innerHTML = '<option value="">كل الأقسام المسموحة</option>';
+                if (u.allowedCategories && u.allowedCategories.length > 0) {
+                    DB.categories
+                        .filter(c => u.allowedCategories.includes(c.id))
+                        .forEach(c => catSel.innerHTML += `<option value="${c.id}">${c.name}</option>`);
+                }
+                catSel.innerHTML += '<option value="0">أخرى / غير محدد</option>';
+                if (Array.from(catSel.options).some(o => o.value === prev)) catSel.value = prev;
+                else catSel.value = '';
+            }
+
+            const yearOpts = '<option value="">السنة</option><option value="2027">2027</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option>';
+            let monthOpts = '<option value="">الشهر</option>'; for(let i=1; i<=12; i++) monthOpts += `<option value="${String(i).padStart(2,'0')}">${i}</option>`;
+            let dayOpts = '<option value="">اليوم</option>'; for(let i=1; i<=31; i++) dayOpts += `<option value="${String(i).padStart(2,'0')}">${i}</option>`;
+
+            const y = document.getElementById('userFilterYear');
+            if (y) { const prev = y.value; y.innerHTML = yearOpts; y.value = prev; }
+            const m = document.getElementById('userFilterMonth');
+            if (m) { const prev = m.value; m.innerHTML = monthOpts; m.value = prev; }
+            const d = document.getElementById('userFilterDay');
+            if (d) { const prev = d.value; d.innerHTML = dayOpts; d.value = prev; }
+        }
+
+        function getUserFilteredTransactions() {
+            const u = DB.users.find(u => u.id === DB.currentUser);
+            if (!u) return [];
+            let txs = DB.transactions.filter(t => t.userId == u.id).reverse();
+
+            const q = (document.getElementById('userSearchTx')?.value || '').trim().toLowerCase();
+            const fCat = document.getElementById('userFilterCat')?.value || '';
+            const fYear = document.getElementById('userFilterYear')?.value || '';
+            const fMonth = document.getElementById('userFilterMonth')?.value || '';
+            const fDay = document.getElementById('userFilterDay')?.value || '';
+
+            if (fCat !== '') {
+                txs = txs.filter(t => String(t.catId) === String(fCat));
+            }
+            if (fYear || fMonth || fDay) {
+                txs = txs.filter(t => {
+                    const datePart = t.dateRaw || (t.datetime ? t.datetime.split(' ')[0] : '');
+                    const [y, m, d] = datePart.split('-');
+                    if (fYear && y !== fYear) return false;
+                    if (fMonth && m !== fMonth) return false;
+                    if (fDay && d !== fDay) return false;
+                    return true;
+                });
+            }
+            if (q) {
+                txs = txs.filter(t => {
+                    const haystack = `${t.note || ''} ${getCatName(t.catId)} ${t.amount} ${t.method || ''} ${t.datetime || ''} ${t.dateRaw || ''}`.toLowerCase();
+                    return haystack.includes(q);
+                });
+            }
+            return txs;
+        }
+
+        function onUserTxFilterChange() {
+            userTxDisplayLimit = 5;
+            renderUserTransactions(true);
+        }
+
+        function resetUserTxFilters() {
+            clearUserTxFiltersState();
+            renderUserTransactions(true);
+        }
+
+        function loadMoreUserTxs() {
+            const allTxs = getUserFilteredTransactions();
+            if (userTxDisplayLimit < allTxs.length) {
+                userTxDisplayLimit += 5;
+                renderUserTransactions(false);
+            }
+        }
+
+        function handleUserTxScroll(box) {
+            if (box.scrollTop + box.clientHeight >= box.scrollHeight - 25) {
+                loadMoreUserTxs();
+            }
+        }
+
+        function renderUserTransactions(resetScroll = false) {
+            const list = document.getElementById('userTransactionsList');
+            const scrollBox = document.getElementById('userTxScrollBox');
+            if (!list) return;
+            list.innerHTML = '';
+
+            const allTxs = getUserFilteredTransactions();
+            if (allTxs.length === 0) {
+                const hasFilter = (document.getElementById('userSearchTx')?.value || '').trim() !== ''
+                    || (document.getElementById('userFilterCat')?.value || '') !== ''
+                    || (document.getElementById('userFilterYear')?.value || '') !== ''
+                    || (document.getElementById('userFilterMonth')?.value || '') !== ''
+                    || (document.getElementById('userFilterDay')?.value || '') !== '';
+                list.innerHTML = `<p style="text-align:center; color:var(--text-muted); font-size:0.9rem; padding:20px 0;">${hasFilter ? 'لا توجد طلبات مطابقة للبحث' : 'لا توجد مصاريف مسجلة بعد'}</p>`;
+                return;
+            }
+
+            const visibleTxs = allTxs.slice(0, userTxDisplayLimit);
+            visibleTxs.forEach(t => {
+                const statusTxt = t.status === 'approved' ? 'معتمد' : t.status === 'rejected' ? 'مرفوض' : 'قيد الانتظار';
+                const bClass = t.status === 'approved' ? 'badge-success' : t.status === 'rejected' ? 'badge-danger' : 'badge-pending';
+                const noteText = (t.note && t.note.trim()) ? `📝 ${escapeHtml(t.note.trim())}` : '📝 بدون ملاحظات';
+                list.innerHTML += `
+                    <div class="user-tx-card" onclick="openUserTxDetails(${t.id})">
+                        <div class="user-tx-info">
+                            <h4>${getCatName(t.catId)}</h4>
+                            <div class="user-tx-note">${noteText}</div>
+                            <span class="user-tx-meta">💳 ${t.method} • 🕒 ${t.datetime}</span>
+                        </div>
+                        <div style="text-align:left; flex-shrink:0;">
+                            <strong style="display:block; margin-bottom:4px; font-size:0.95rem;">${t.amount} د.ا</strong>
+                            <span class="badge ${bClass}">${statusTxt}</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (allTxs.length > userTxDisplayLimit) {
+                const remaining = allTxs.length - userTxDisplayLimit;
+                const nextBatch = Math.min(5, remaining);
+                list.innerHTML += `<div class="user-tx-load-more" onclick="loadMoreUserTxs()">⬇ عرض ${nextBatch} طلبات أقدم (المتبقي ${remaining})</div>`;
+            }
+
+            if (resetScroll && scrollBox) scrollBox.scrollTop = 0;
+        }
+
+        function openUserTxDetails(txId) {
+            const tx = DB.transactions.find(t => Number(t.id) === Number(txId));
+            if (!tx) return;
+
+            const catName = getCatName(tx.catId);
+            document.getElementById('txDetIcon').innerText = getCatIcon(catName);
+            document.getElementById('txDetCat').innerText = catName;
+            document.getElementById('txDetAmount').innerText = tx.amount;
+            document.getElementById('txDetMethod').innerText = tx.method || '-';
+            document.getElementById('txDetDate').innerText = tx.datetime || '-';
+            document.getElementById('txDetNote').innerText = (tx.note && tx.note.trim()) ? tx.note.trim() : 'لا توجد ملاحظات مسجلة';
+
+            const badge = document.getElementById('txDetStatusBadge');
+            const statusTxt = tx.status === 'approved' ? 'معتمد' : tx.status === 'rejected' ? 'مرفوض' : 'قيد الانتظار';
+            const bClass = tx.status === 'approved' ? 'badge-success' : tx.status === 'rejected' ? 'badge-danger' : 'badge-pending';
+            badge.className = `badge ${bClass}`;
+            badge.innerText = statusTxt;
+
+            openModal('modal-user-tx-details');
+        }
+
         function renderUser() {
             const u = DB.users.find(u => u.id === DB.currentUser);
             if (!u) return;
             document.getElementById('userGreetingTitle').innerText = `مرحباً، ${u.name.split(' ')[0]}`;
-            document.getElementById('userBudgetCard').style.display = u.canViewBudget ? 'block' : 'none'; document.getElementById('userVisibleBudgetTxt').innerText = `${DB.totalBudget - getTotalSpent()} د.ا`;
-            const list = document.getElementById('userTransactionsList'); list.innerHTML = '';
-            const myTxs = DB.transactions.filter(t => t.userId == u.id).reverse();
-            if(myTxs.length === 0) {
-                list.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:0.9rem; padding:10px 0;">لا توجد مصاريف مسجلة بعد</p>';
-                return;
-            }
-            myTxs.forEach(t => {
-                let statusTxt = t.status === 'approved' ? 'معتمد' : t.status === 'rejected' ? 'مرفوض' : 'قيد الانتظار'; let bClass = t.status === 'approved' ? 'badge-success' : t.status === 'rejected' ? 'badge-danger' : 'badge-pending';
-                list.innerHTML += `<div class="list-item"><div class="item-info"><h4>${getCatName(t.catId)}</h4><span class="item-meta">💳 ${t.method} • 🕒 ${t.datetime}</span></div><div style="text-align:left;"><strong style="display:block; margin-bottom:4px;">${t.amount} د.ا</strong><span class="badge ${bClass}">${statusTxt}</span></div></div>`;
-            });
+            document.getElementById('userBudgetCard').style.display = u.canViewBudget ? 'block' : 'none';
+            document.getElementById('userVisibleBudgetTxt').innerText = `${DB.totalBudget - getTotalSpent()} د.ا`;
+            populateUserFilters(u);
+            renderUserTransactions(false);
         }
 
         function openExpenseModal(role) {
@@ -1658,7 +1907,8 @@
 
             if(!isAdm) sendNotif('admin', `طلب دفع بقيمة ${amt} د.ا من ${getUserName(DB.currentUser)}`, 'requests', txId);
             closeModal('modal-add-expense'); document.getElementById('expAmount').value = ''; document.getElementById('expNote').value = '';
-            if(isAdm) renderAdmin(); else renderUser(); showToast('تم التسجيل');
+            if(isAdm) renderAdmin(); else { userTxDisplayLimit = 5; renderUser(); }
+            showToast('تم التسجيل');
         }
 
         /** ================= 10. الطباعة ================= */
@@ -1667,7 +1917,7 @@
             let html = `<div class="print-header"><h2>تقرير المصروفات المعتمدة</h2><p>تاريخ الإصدار: ${getCurrentDateTime()}</p></div>`;
             html += `<table class="print-table"><tr><th>الاسم</th><th>القسم</th><th>المبلغ</th><th>الملاحظات</th><th>التاريخ والوقت</th></tr>`;
             let total = 0;
-            txs.forEach(t => { total += parseFloat(t.amount); html += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="font-weight:bold;">${t.amount}</td><td>${t.note || '-'}</td><td>${t.datetime}</td></tr>`; });
+            txs.forEach(t => { total += parseFloat(t.amount); html += `<tr><td>${getUserName(t.userId)}</td><td>${getCatName(t.catId)}</td><td style="font-weight:bold;">${t.amount}</td><td>${escapeHtml(t.note || '-')}</td><td>${t.datetime}</td></tr>`; });
             html += `</table><div style="margin-top: 20px; font-weight: bold; font-size: 1.2rem;">إجمالي المصروفات في هذا التقرير: ${total} د.ا</div>`;
             printArea.innerHTML = html; window.print();
         }
